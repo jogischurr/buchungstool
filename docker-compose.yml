@@ -1,0 +1,11 @@
+services:
+  buchungsportal:
+    image: node:20-alpine
+    container_name: buchungsportal
+    working_dir: /app
+    command: node server.js
+    ports:
+      - "3141:3141"
+    volumes:
+      - ./:/app
+    restart: unless-stopped

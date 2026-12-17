@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buchungsverwaltung Liegenschaften – Gemeinde Spraitbach</title>
+<style>
+  :root {
+    --gruen: #1a6b3c; --grau: #64748b; --rand: #e2e8f0; --bg: #f8fafc;
+    --rot: #b91c1c; --gelb: #b45309; --blau: #1d4ed8;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #1e293b; background: var(--bg);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header { background: #0f4a28; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  header h1 { margin: 0; font-size: 1.2rem; }
+  .version { font-size: .8rem; opacity: .8; }
+  .version.fehlt { background: #b91c1c; padding: 2px 8px; border-radius: 6px; opacity: 1; }
+  main { max-width: 1080px; margin: 0 auto; padding: 18px 16px 60px; }
+  .kartenansicht { display: grid; gap: 12px; }
+  .karte { background: #fff; border: 1px solid var(--rand); border-radius: 10px; padding: 14px 16px; }
+  .karte-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .karte h3 { margin: 0 0 4px; font-size: 1rem; }
+  .karte .meta { color: var(--grau); font-size: .88rem; }
+  .badge { display: inline-block; border-radius: 20px; padding: 2px 10px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+  .badge.angefragt { background: #fef3c7; color: var(--gelb); }
+  .badge.bestaetigt { background: #dcfce7; color: var(--gruen); }
+  .badge.abgelehnt { background: #fee2e2; color: var(--rot); }
+  .badge.abgesagt { background: #e2e8f0; color: var(--grau); }
+  .badge.sperrung { background: #fde68a; color: var(--gelb); }
+  .chip { display: inline-block; background: #e2e8f0; border-radius: 20px; padding: 1px 9px; margin: 1px 3px 1px 0; font-size: .82rem; }
+  .chip.belegt { background: #fecaca; color: var(--rot); }
+  .chip.sperrung { background: #fde68a; color: var(--gelb); }
+  .chip.reserviert { background: #fef3c7; color: var(--gelb); }
+  /* Bestätigungs-Fenster */
+  #modal, #editModal { display: none; position: fixed; inset: 0; background: #0f172a88; z-index: 300; align-items: flex-start; justify-content: center; padding: 30px 14px; overflow: auto; }
+  #modal.offen, #editModal.offen { display: flex; }
+  #editModal { z-index: 350; }
+  .modal-box { background: #fff; border-radius: 12px; max-width: 640px; width: 100%; padding: 20px 22px; box-shadow: 0 10px 40px #0005; }
+  .modal-box h3 { margin: 0 0 8px; }
+  .modal-box pre { white-space: pre-wrap; font: inherit; background: #f8fafc; border: 1px solid var(--rand); border-radius: 8px; padding: 12px; max-height: 45vh; overflow: auto; }
+  .modal-aktionen { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  a.mail-link { display: inline-block; background: var(--gruen); color: #fff; border-radius: 7px; padding: 8px 14px; font-weight: 600; text-decoration: none; font-size: .95rem; }
+  a.mail-link:hover { background: #0f4a28; }
+  /* Einstellungen */
+  .einstellungen { background: #fff; border: 1px solid var(--rand); border-radius: 10px; padding: 16px; }
+  .einstellungen label { font-weight: 600; font-size: .9rem; }
+  .einstellungen input { margin: 6px 0 14px; }
+  .karten-aktionen { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button { font: inherit; border: 0; border-radius: 7px; padding: 7px 14px; cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-gruen { background: var(--gruen); color: #fff; }
+  .btn-rot { background: #fee2e2; color: var(--rot); }
+  .btn-grau { background: #e2e8f0; color: #334155; }
+  .btn-blau { background: #dbeafe; color: var(--blau); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button { background: #fff; border: 1px solid var(--rand); color: #334155; }
+  .tabs button.aktiv { background: var(--gruen); color: #fff; border-color: var(--gruen); }
+  .tabs .zahl { background: #fde68a; color: var(--gelb); border-radius: 20px; padding: 0 7px; margin-left: 6px; font-size: .78rem; }
+  .steuerung { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .leer { color: var(--grau); font-style: italic; background: #fff; border: 1px dashed var(--rand); border-radius: 10px; padding: 16px; }
+  .meldung { display: none; border-radius: 8px; padding: 10px 14px; margin: 10px 0; font-size: .92rem; }
+  .meldung.ok { display: block; background: #f0fdf4; border: 1px solid #86efac; }
+  .meldung.fehler { display: block; background: #fef2f2; border: 1px solid #fca5a5; color: var(--rot); }
+  .demo-banner { display: none; background: #fef9c3; border: 1px solid #fde047; border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; font-size: .9rem; }
+  .demo-banner.offen { display: block; }
+  /* Login */
+  .login-wrap { max-width: 380px; margin: 60px auto; background: #fff; border: 1px solid var(--rand); border-radius: 12px; padding: 26px; }
+  .login-wrap h2 { margin: 0 0 6px; }
+  .login-wrap p { color: var(--grau); font-size: .9rem; margin-top: 0; }
+  .login-wrap input { width: 100%; margin: 10px 0; padding: 10px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; }
+  .login-wrap button { width: 100%; background: var(--gruen); color: #fff; padding: 11px; }
+  /* Direktbuchung */
+  fieldset { border: 1px solid var(--rand); border-radius: 10px; background: #fff; margin: 0 0 16px; }
+  legend { font-weight: 600; padding: 0 8px; }
+  .zeile { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 14px 14px; }
+  .feld { display: flex; flex-direction: column; gap: 3px; flex: 1 1 150px; }
+  .feld.ganz { flex-basis: 100%; }
+  .feld label { font-size: .82rem; font-weight: 600; }
+  input, textarea { font: inherit; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; }
+  .raumboxen label { display: inline-block; margin: 0 12px 0 0; }
+  .prio { order: -1; border-left: 4px solid #f59e0b; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Buchungsverwaltung – Gemeinde Spraitbach</h1>
+  <span class="version" id="versionsBadge"></span>
+  <button class="btn-grau" id="abmeldenBtn" style="display:none">Abmelden</button>
+</header>
+<main>
+  <div class="demo-banner" id="demoBanner"><b>Demomodus:</b> Kein Server erreichbar – Anmeldung übersprungen, Beispieldaten werden angezeigt. Alle Aktionen (Freigeben, Bearbeiten, Mails) funktionieren zur Vorschau ohne Speicherung.</div>
+  <!-- Login -->
+  <div class="login-wrap" id="loginView">
+    <h2>Anmeldung</h2>
+    <p>Buchungsverwaltung der Gemeinde Spraitbach – Zugriff nur für die Verwaltung.</p>
+    <input type="password" id="passwortFeld" placeholder="Passwort" autocomplete="current-password">
+    <button id="loginBtn">Anmelden</button>
+    <div class="meldung" id="loginMeldung"></div>
+  </div>
+
+  <!-- Verwaltung -->
+  <div id="adminView" style="display:none">
+    <div class="meldung" id="adminMeldung"></div>
+    <div class="tabs">
+      <button data-tab="angefragt">Offene Anfragen<span class="zahl" id="anzAngefragt"></span></button>
+      <button data-tab="bestaetigt">Bestätigt</button>
+      <button data-tab="sperrung">Sperrungen</button>
+      <button data-tab="abgeschlossen">Abgelehnt / Abgesagt</button>
+      <button data-tab="neu">＋ Direktbuchung / Sperrung</button>
+      <button data-tab="einstellungen">⚙ Einstellungen</button>
+    </div>
+    <div class="steuerung">
+      <button class="btn-grau" id="aktualisierenBtn">⟳ Aktualisieren</button>
+      <span style="color:var(--grau);font-size:.85rem" id="letzteAktualisierung"></span>
+    </div>
+    <div class="kartenansicht" id="liste"></div>
+
+    <!-- Direktbuchung / Sperrung -->
+    <div id="neuFormular" style="display:none">
+      <form id="formNeu" novalidate>
+        <fieldset>
+          <legend>Gebäude &amp; Räume</legend>
+          <div class="zeile">
+            <div class="feld" style="max-width:260px"><label for="nGebaeude">Gebäude *</label>
+              <select id="nGebaeude"></select></div>
+          </div>
+          <div class="zeile raumboxen" id="neuRaeume"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Termin &amp; Angaben</legend>
+          <div class="zeile">
+            <div class="feld"><label for="nDatum">Datum *</label><input type="date" id="nDatum" required></div>
+            <div class="feld"><label for="nBeginn">Beginn *</label><input type="time" id="nBeginn" required></div>
+            <div class="feld"><label for="nEnde">Ende *</label><input type="time" id="nEnde" required></div>
+            <div class="feld"><label for="nName">Name / Veranstalter *</label><input type="text" id="nName" maxlength="120" required></div>
+            <div class="feld"><label for="nTitel">Interner Titel (optional)</label><input type="text" id="nTitel" maxlength="120"></div>
+            <div class="feld ganz"><label for="nNotiz">Notiz (intern, optional)</label><textarea id="nNotiz" rows="2" maxlength="2000"></textarea></div>
+          </div>
+        </fieldset>
+        <div class="meldung" id="neuMeldung"></div>
+        <div class="karten-aktionen">
+          <button type="submit" class="btn-gruen">Als bestätigte Buchung speichern</button>
+          <button type="button" class="btn-blau" id="sperrungBtn">Als Sperrung speichern</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Einstellungen -->
+    <div id="einstellungenView" style="display:none" class="einstellungen">
+      <h3 style="margin:0 0 4px">Einstellungen</h3>
+      <p style="color:var(--grau);font-size:.88rem;margin:0 0 14px">Änderungen wirken sofort für neue Benachrichtigungen und die öffentliche Kostenübersicht.</p>
+      <label for="eVerwalterin">E-Mail der Hallenverwalterin ( erhält Benachrichtigung zu jeder Anfrage )</label>
+      <input type="email" id="eVerwalterin" style="width:100%;max-width:380px">
+      <label for="eKosten">Kostenübersicht für Interessenten – eine Zeile pro Eintrag, Format: <code>Gebäude | Raum | Kategorie | Preis | Betrag in € (Zahl)</code>. Gebäude: kulturhalle, sporthalle, seniorenzentrum, rathaus</label>
+      <textarea id="eKosten" rows="10" style="width:100%" placeholder="z. B.&#10;kulturhalle | Foyer | Privatpersonen | 30 € / Tag | 30&#10;kulturhalle | Große Halle | Vereine | 60 € / Tag | 60&#10;sporthalle | Halle | Vereine | 80 € / Tag | 80&#10;rathaus | Küche | alle | auf Anfrage |&#10;&#10;Der Betrag (5. Spalte) wird für die Gesamtberechnung im Bürger-Portal benötigt."></textarea>
+      <div class="karten-aktionen">
+        <button class="btn-gruen" id="speichernBtn">Einstellungen speichern</button>
+      </div>
+      <div class="meldung" id="einstellungenMeldung"></div>
+    </div>
+  </div>
+</main>
+
+<!-- Buchungsbestätigung / Benachrichtigung -->
+<div id="modal">
+  <div class="modal-box">
+    <h3 id="modalTitel">Buchungsbestätigung</h3>
+    <pre id="modalText"></pre>
+    <div class="modal-aktionen">
+      <a class="mail-link" id="modalMail" href="#">✉ Als E-Mail senden</a>
+      <button class="btn-grau" id="modalKopieren">Text kopieren</button>
+      <button class="btn-grau" id="modalSchliessen">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Buchung bearbeiten -->
+<div id="editModal">
+  <div class="modal-box">
+    <h3>Buchung bearbeiten <span style="font-weight:400;font-size:.85rem;color:var(--grau)">(alle Werte vor der Freigabe änderbar)</span></h3>
+    <form id="editForm" novalidate>
+      <fieldset>
+        <legend>Gebäude &amp; Räume</legend>
+        <div class="zeile">
+          <div class="feld" style="max-width:260px"><label for="eGebaeude">Gebäude *</label>
+            <select id="eGebaeude"></select></div>
+        </div>
+        <div class="zeile raumboxen" id="editRaeume"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Termin</legend>
+        <div class="zeile">
+          <div class="feld"><label for="eDatum">Datum *</label><input type="date" id="eDatum" required></div>
+          <div class="feld"><label for="eBeginn">Beginn *</label><input type="time" id="eBeginn" required></div>
+          <div class="feld"><label for="eEnde">Ende *</label><input type="time" id="eEnde" required></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Kontakt &amp; Anlass</legend>
+        <div class="zeile">
+          <div class="feld"><label for="eName">Ansprechpartner *</label><input type="text" id="eName" maxlength="120" required></div>
+          <div class="feld"><label for="eOrg">Organisation</label><input type="text" id="eOrg" maxlength="120"></div>
+          <div class="feld"><label for="eMail">E-Mail</label><input type="email" id="eMail" maxlength="160"></div>
+          <div class="feld"><label for="eTel">Telefon</label><input type="tel" id="eTel" maxlength="60"></div>
+          <div class="feld"><label for="ePers">Erwartete Personen</label><input type="number" id="ePers" min="1"></div>
+          <div class="feld ganz"><label for="eZweck">Anlass</label><textarea id="eZweck" rows="3" maxlength="1000"></textarea></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Gebühr (kann manuell rabattiert werden)</legend>
+        <div class="zeile">
+          <div class="feld"><label for="eGebuehr">Gebühr in €</label><input type="number" id="eGebuehr" step="0.01" min="0" placeholder="z. B. 60"></div>
+          <div class="feld"><label for="eKategorie">Kategorie</label><input type="text" id="eKategorie" maxlength="60" placeholder="z. B. Vereine"></div>
+          <div class="feld"><label for="eHinweis">Hinweis zur Gebühr (intern &amp; Bestätigung)</label><input type="text" id="eHinweis" maxlength="160" placeholder="z. B. Rabatt 50% – Beschluss GM"></div>
+        </div>
+      </fieldset>
+      <div class="meldung" id="editMeldung"></div>
+      <div class="modal-aktionen">
+        <button type="submit" class="btn-gruen">Änderungen speichern</button>
+        <button type="button" class="btn-grau" id="editAbbrechen">Abbrechen</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var GEBAEUDE = {
+    kulturhalle:    { name: 'Kulturhalle',    raeume: { foyer: 'Foyer', grosse_halle: 'Große Halle', kleine_halle: 'Kleine Halle', kueche: 'Küche' } },
+    sporthalle:     { name: 'Sporthalle',     raeume: { halle: 'Halle', foyer: 'Foyer', kueche: 'Küche' } },
+    seniorenzentrum:{ name: 'Seniorenzentrum',raeume: { begegnungsraum: 'Begegnungsraum' } },
+    rathaus:        { name: 'Rathaus',        raeume: { buergersaal: 'Bürgersaal', kueche: 'Küche', ofen: 'Ofen' } }
+  };
+  function gebName(geb) { var g = GEBAEUDE[geb || 'kulturhalle']; return g ? g.name : (geb || ''); }
+  /* Gebäude-Auswahl in Bearbeiten-/Neu-Formularen füllen + Raumboxen je Gebäude */
+  function fuelleGebaeudeSelects() {
+    var optionen = Object.keys(GEBAEUDE).map(function (gk) {
+      return '<option value="' + gk + '">' + GEBAEUDE[gk].name + '</option>';
+    }).join('');
+    $('eGebaeude').innerHTML = optionen;
+    $('nGebaeude').innerHTML = optionen;
+  }
+  function raumBoxenHtml(gebaeude) {
+    var g = GEBAEUDE[gebaeude] || GEBAEUDE.kulturhalle;
+    return Object.keys(g.raeume).map(function (rk) {
+      return '<label><input type="checkbox" value="' + rk + '"> ' + g.raeume[rk] + '</label>';
+    }).join('');
+  }
+  function baueRaumBoxen(selectId, containerId, gewaehlte) {
+    var box = $(containerId);
+    box.innerHTML = raumBoxenHtml($(selectId).value);
+    if (gewaehlte) box.querySelectorAll('input').forEach(function (cb) {
+      cb.checked = gewaehlte.indexOf(cb.value) >= 0;
+    });
+  }
+  fuelleGebaeudeSelects();
+  $('eGebaeude').addEventListener('change', function () { baueRaumBoxen('eGebaeude', 'editRaeume'); });
+  $('nGebaeude').addEventListener('change', function () { baueRaumBoxen('nGebaeude', 'neuRaeume'); });
+  baueRaumBoxen('eGebaeude', 'editRaeume');
+  baueRaumBoxen('nGebaeude', 'neuRaeume');
+  var buchungen = [];
+  var verwalterEmail = 'brenner@spraitbach.de';
+  var tab = 'angefragt';
+  var authOk = false;
+  var editId = null;
+  var demoModus = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- Demomodus (Vorschau ohne Server) ---------- */
+  var demoEinstellungen = {
+    verwalterEmail: 'brenner@spraitbach.de',
+    kosten: [
+      { gebaeude: 'kulturhalle', raum: 'Foyer', kategorie: 'Privatpersonen', preis: '30 € / Tag', betrag: 30 },
+      { gebaeude: 'kulturhalle', raum: 'Foyer', kategorie: 'Vereine', preis: '15 € / Tag', betrag: 15 },
+      { gebaeude: 'kulturhalle', raum: 'Große Halle', kategorie: 'Privatpersonen', preis: '120 € / Tag', betrag: 120 },
+      { gebaeude: 'kulturhalle', raum: 'Große Halle', kategorie: 'Vereine', preis: '60 € / Tag', betrag: 60 },
+      { gebaeude: 'kulturhalle', raum: 'Kleine Halle', kategorie: 'Vereine', preis: '40 € / Tag', betrag: 40 },
+      { gebaeude: 'kulturhalle', raum: 'Küche', kategorie: 'alle', preis: '25 € / Tag', betrag: 25 },
+      { gebaeude: 'sporthalle', raum: 'Halle', kategorie: 'Vereine', preis: '80 € / Tag', betrag: 80 },
+      { gebaeude: 'sporthalle', raum: 'Foyer', kategorie: 'Vereine', preis: '20 € / Tag', betrag: 20 },
+      { gebaeude: 'seniorenzentrum', raum: 'Begegnungsraum', kategorie: 'Vereine', preis: '20 € / Tag', betrag: 20 },
+      { gebaeude: 'rathaus', raum: 'Bürgersaal', kategorie: 'Privatpersonen', preis: '90 € / Tag', betrag: 90 },
+      { gebaeude: 'rathaus', raum: 'Bürgersaal', kategorie: 'Vereine', preis: '45 € / Tag', betrag: 45 }
+    ]
+  };
+  function demoBuchungen() {
+    var heute = new Date();
+    function isoPlus(tage) { var d = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() + tage); var m = ('0' + (d.getMonth() + 1)).slice(-2); var t = ('0' + d.getDate()).slice(-2); return d.getFullYear() + '-' + m + '-' + t; }
+    return [
+      { id: 'demo-1', gebaeude: 'kulturhalle', raeume: ['foyer', 'grosse_halle', 'kueche'], datum: isoPlus(7), beginn: '18:00', ende: '23:00',
+        name: 'Musikverein Spraitbach', organisation: 'Musikverein', email: 'info@mv-spraitbach.de', telefon: '07171 / 99 88 77',
+        zweck: 'Jahreskonzert mit anschließendem Empfang', personen: 220, kategorie: 'Vereine', gebuehr: 100, gebuehrHinweis: '',
+        titel: 'Jahreskonzert Musikverein', notiz: 'Bühne aus der Großen Halle erforderlich', status: 'angefragt' },
+      { id: 'demo-2', gebaeude: 'kulturhalle', raeume: ['kleine_halle'], datum: isoPlus(3), beginn: '19:30', ende: '22:00',
+        name: 'Frauke Brenner', organisation: '', email: 'brenner@spraitbach.de', telefon: '',
+        zweck: 'Geburtstagsfeier', personen: 45, kategorie: 'Privatpersonen', gebuehr: 40, gebuehrHinweis: '',
+        titel: '', notiz: '', status: 'angefragt' },
+      { id: 'demo-3', gebaeude: 'kulturhalle', raeume: ['grosse_halle'], datum: isoPlus(14), beginn: '20:00', ende: '23:30',
+        name: 'Theatergruppe', organisation: 'Theatergruppe Waldhausen', email: 'kontakt@theater-waldhausen.de', telefon: '',
+        zweck: 'Theateraufführung', personen: 180, kategorie: 'Vereine', gebuehr: 60, gebuehrHinweis: 'Partnergemeinde – reduziert',
+        titel: 'Theaterabend', notiz: '', status: 'bestaetigt' },
+      { id: 'demo-4', gebaeude: 'kulturhalle', raeume: ['foyer', 'kleine_halle'], datum: isoPlus(5), beginn: '08:00', ende: '13:00',
+        name: 'Gemeinde', organisation: 'Gemeinde Spraitbach', email: '', telefon: '',
+        zweck: 'Wartung Heizung / Galabau', personen: null, kategorie: '', gebuehr: null, gebuehrHinweis: '',
+        titel: 'Wartungsarbeiten', notiz: '', status: 'sperrung' },
+      { id: 'demo-5', gebaeude: 'kulturhalle', raeume: ['grosse_halle', 'kueche'], datum: isoPlus(-3), beginn: '18:00', ende: '23:00',
+        name: 'Chor Concordia', organisation: 'Gesangverein Concordia', email: 'chor@concordia-spraitbach.de', telefon: '0171 / 555 123',
+        zweck: 'Herbstkonzert mit Bewirtung', personen: 160, kategorie: 'Vereine', gebuehr: 85, gebuehrHinweis: '',
+        titel: 'Herbstkonzert', notiz: '', status: 'bestaetigt' },
+      { id: 'demo-6', gebaeude: 'sporthalle', raeume: ['halle', 'foyer'], datum: isoPlus(10), beginn: '09:00', ende: '18:00',
+        name: 'TSV Spraitbach', organisation: 'TSV Spraitbach', email: 'info@tsv-spraitbach.de', telefon: '',
+        zweck: 'Hallentraining Jugend', personen: 60, kategorie: 'Vereine', gebuehr: 100, gebuehrHinweis: '',
+        titel: 'Hallentraining', notiz: '', status: 'angefragt' },
+      { id: 'demo-7', gebaeude: 'rathaus', raeume: ['buergersaal', 'kueche'], datum: isoPlus(21), beginn: '18:00', ende: '23:00',
+        name: 'Familie Maier', organisation: '', email: 'maier@example.de', telefon: '',
+        zweck: 'Hochzeitsfeier', personen: 90, kategorie: 'Privatpersonen', gebuehr: 140, gebuehrHinweis: '',
+        titel: 'Hochzeit Maier', notiz: '', status: 'bestaetigt' }
+    ];
+  }
+  function aktiviereDemoModus() {
+    if (demoModus) return true;
+    demoModus = true;
+    buchungen = demoBuchungen();
+    verwalterEmail = demoEinstellungen.verwalterEmail;
+    $('demoBanner').classList.add('offen');
+    $('versionsBadge').textContent = 'DEMOMODUS';
+    $('loginView').style.display = 'none';
+    $('adminView').style.display = 'block';
+    authOk = true;
+    $('anzAngefragt').textContent = buchungen.filter(function (b) { return b.status === 'angefragt'; }).length;
+    ladeEinstellungen(); /* lädt im Demomodus die Beispieldaten */
+    renderListe();
+    return true;
+  }
+  function demoApi(url, method, body) {
+    var erg = { status: 404, json: { error: 'Unbekannt' } };
+    var m;
+    if (url === '/api/admin/bookings' && (!method || method === 'GET')) {
+      erg = { status: 200, json: buchungen };
+    } else if (url === '/api/admin/einstellungen' && method === 'GET') {
+      erg = { status: 200, json: demoEinstellungen };
+    } else if (url === '/api/admin/einstellungen' && method === 'PUT') {
+      demoEinstellungen.verwalterEmail = body.verwalterEmail;
+      demoEinstellungen.kosten = body.kosten;
+      erg = { status: 200, json: { ok: true } };
+    } else if (url === '/api/admin/bookings' && method === 'POST') {
+      var neu = Object.assign({ id: 'demo-' + Date.now(), status: body.typ === 'sperrung' ? 'sperrung' : 'bestaetigt' }, body);
+      buchungen.push(neu);
+      erg = { status: 201, json: neu };
+    } else if ((m = url.match(/^\/api\/admin\/bookings\/([^/]+)\/status$/)) && method === 'POST') {
+      var b1 = buchungen.filter(function (x) { return x.id === m[1]; })[0];
+      if (b1) { b1.status = body.status; if (body.notiz) b1.notiz = body.notiz; erg = { status: 200, json: b1 }; }
+    } else if ((m = url.match(/^\/api\/admin\/bookings\/([^/]+)$/)) && method === 'PATCH') {
+      var b2 = buchungen.filter(function (x) { return x.id === m[1]; })[0];
+      if (b2) { Object.keys(body).forEach(function (k) { if (k !== 'force') b2[k] = body[k]; }); erg = { status: 200, json: b2 }; }
+    } else if ((m = url.match(/^\/api\/admin\/bookings\/([^/]+)$/)) && method === 'DELETE') {
+      buchungen = buchungen.filter(function (x) { return x.id !== m[1]; });
+      erg = { status: 200, json: { ok: true } };
+    }
+    return Promise.resolve(erg);
+  }
+
+  function apiCall(url, method, body) {
+    if (demoModus) return demoApi(url, method, body);
+    return fetch(url, {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) { return r.json().then(function (j) { return { status: r.status, json: j }; }); });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function raeumeText(keys, geb) {
+    var g = GEBAEUDE[geb] || GEBAEUDE['kulturhalle'];
+    return (keys || []).map(function (k) { return (g.raeume[k] || k); }).join(', ');
+  }
+  function meldung(el, text, ok) {
+    el.className = 'meldung ' + (ok ? 'ok' : 'fehler');
+    el.textContent = text;
+  }
+  function fmtDatum(d) {
+    var teile = (d || '').split('-');
+    return teile.length === 3 ? teile[2] + '.' + teile[1] + '.' + teile[0] : (d || '');
+  }
+  function statusText(s) {
+    return { angefragt: 'Reserviert – wartet auf Freigabe', bestaetigt: 'Bestätigt', abgelehnt: 'Abgelehnt', abgesagt: 'Abgesagt', sperrung: 'Sperrung' }[s] || s;
+  }
+
+  /* ---------- Mail-Texte vorbereiten ---------- */
+  function mailTextVerwalterin(b) {
+    return 'Guten Tag,\n\nes liegt eine neue Buchungsanfrage vor:\n\n' +
+      'Gebäude: ' + gebName(b.gebaeude) + '\n' +
+      'Datum: ' + fmtDatum(b.datum) + '\nUhrzeit: ' + b.beginn + ' – ' + b.ende + ' Uhr\n' +
+      'Räume: ' + raeumeText(b.raeume, b.gebaeude) + '\n' +
+      'Antragsteller: ' + (b.name || '-') + (b.organisation ? ' (' + b.organisation + ')' : '') + '\n' +
+      (b.email ? 'E-Mail: ' + b.email + '\n' : '') + (b.telefon ? 'Telefon: ' + b.telefon + '\n' : '') +
+      (b.personen ? 'Erwartete Personen: ' + b.personen + '\n' : '') +
+      'Anlass: ' + (b.zweck || '-') + '\n\n' +
+      'Bitte im Buchungsverwaltungstool (http://localhost:3141/admin) prüfen und freigeben oder ablehnen.\n\n' +
+      'Viele Grüße\nBuchungsportal der Gemeinde Spraitbach';
+  }
+  function mailTextBestaetigung(b) {
+    return 'Guten Tag' + (b.name ? ' ' + b.name : '') + ',\n\n' +
+      'vielen Dank für Ihre Anfrage. Ihre Buchung ist hiermit BESTÄTIGT:\n\n' +
+      'Gebäude: ' + gebName(b.gebaeude) + '\n' +
+      'Datum: ' + fmtDatum(b.datum) + '\nUhrzeit: ' + b.beginn + ' – ' + b.ende + ' Uhr\n' +
+      'Gebuchte Räume: ' + raeumeText(b.raeume, b.gebaeude) + '\n' +
+      'Anlass: ' + (b.zweck || '-') + '\n' +
+      (b.gebuehr !== null && b.gebuehr !== undefined ? 'Zu entrichtende Gebühr: ' + b.gebuehr.toLocaleString('de-DE') + ' €' + (b.kategorie ? ' (' + b.kategorie + ')' : '') + (b.gebuehrHinweis ? ' – ' + b.gebuehrHinweis : '') + '\n' : '') +
+      'Buchungs-Nummer: ' + b.id + '\n\n' +
+      'Bitte beachten Sie die Benutzungsordnung der ' + gebName(b.gebaeude) + '. Die Entrichtung der Gebühr erfolgt gemäß der aktuellen Gebührenordnung der Gemeinde Spraitbach.\n\n' +
+      'Bei Rückfragen erreichen Sie die Gemeinde Spraitbach unter 07171 / … oder rathaus@spraitbach.de.\n\n' +
+      'Mit freundlichen Grüßen\nGemeinde Spraitbach – Buchungsportal';
+  }
+  function zeigeModal(titel, text, mailto, mailLabel) {
+    $('modalTitel').textContent = titel;
+    $('modalText').textContent = text;
+    $('modalMail').style.display = '';
+    $('modalMail').href = mailto;
+    $('modalMail').textContent = mailLabel || '✉ Als E-Mail senden';
+    $('modal').classList.add('offen');
+  }
+  function schliesseModal() { $('modal').classList.remove('offen'); }
+  $('modalSchliessen').addEventListener('click', schliesseModal);
+  $('modal').addEventListener('click', function (e) { if (e.target === this) schliesseModal(); });
+  $('modalKopieren').addEventListener('click', function () {
+    var text = $('modalText').textContent;
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { meldung($('adminMeldung'), 'Text in Zwischenablage kopiert.', true); });
+    schliesseModal();
+  });
+  function mailtoLink(empfaenger, betreff, text) {
+    return 'mailto:' + encodeURIComponent(empfaenger) + '?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(text);
+  }
+  function mailTextRechnung(b) {
+    var heut = new Date().toLocaleDateString('de-DE');
+    var nummer = b.rechnungNummer || ('RE-' + (b.datum || '').replace(/-/g, '').slice(0, 6) + '-' + String(b.id || '').slice(-4).toUpperCase());
+    var zeilen = [];
+    (b.raeume || []).forEach(function (k) { zeilen.push(raeumeText([k], b.gebaeude) + ' · ' + gebName(b.gebaeude) + ' · ' + fmtDatum(b.datum) + ' ' + b.beginn + '–' + b.ende + ' Uhr'); });
+    var betrag = (b.gebuehr === null || b.gebuehr === undefined) ? null : Number(b.gebuehr);
+    var mwst = betrag === null ? null : Math.round(betrag * 0.19 * 100) / 100;
+    var netto = betrag === null ? null : Math.round((betrag / 1.19) * 100) / 100;
+    var text = 'Gemeinde Spraitbach – Buchungsportal ' + gebName(b.gebaeude) + '\n' +
+      'Rathausstraße 1 · 73566 Spraitbach\n\n' +
+      'RECHNUNG\nRechnungsnummer: ' + nummer + '\nRechnungsdatum: ' + heut + '\n\n' +
+      'An\n' + (b.name || '-') + (b.organisation ? '\n' + b.organisation : '') + '\n\n' +
+      'Veranstaltung: ' + (b.zweck || '-') + '\n' +
+      'Buchungs-Nummer: ' + b.id + '\n\n' +
+      'Leistungen:\n' + zeilen.map(function (z) { return '- ' + z; }).join('\n') + '\n\n';
+    if (betrag === null) {
+      text += 'Gebühr: laut Gebührenordnung / gesondert festzulegen\n';
+    } else {
+      text += 'Summe netto: ' + netto.toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €\n' +
+        'Enthaltene USt. (19%): ' + mwst.toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €\n' +
+        'RECHNUNGSBETRAG: ' + betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €\n';
+    }
+    if (b.gebuehrHinweis) text += '(' + b.gebuehrHinweis + ')\n';
+    text += '\nZahlbar innerhalb von 14 Tagen ohne Abzug.\nBankverbindung: Gemeinde Spraitbach, IBAN …, BIC …\n' +
+      'Bitte bei der Zahlung die Rechnungsnummer ' + nummer + ' angeben.\n\n' +
+      'Mit freundlichen Grüßen\nGemeinde Spraitbach';
+    return { nummer: nummer, text: text };
+  }
+  function istVergangen(b) {
+    if (!b.datum) return false;
+    var heute = new Date();
+    var isoHeute = heute.getFullYear() + '-' + ('0' + (heute.getMonth() + 1)).slice(-2) + '-' + ('0' + heute.getDate()).slice(-2);
+    return b.datum < isoHeute;
+  }
+
+  /* ---------- Login / Abmelden ---------- */
+  function login() {
+    var pw = $('passwortFeld').value;
+    if (!pw) return meldung($('loginMeldung'), 'Bitte Passwort eingeben.', false);
+    apiCall('/login', 'POST', { password: pw }).then(function (erg) {
+      if (erg.status === 200) {
+        authOk = true;
+        $('loginView').style.display = 'none';
+        $('adminView').style.display = 'block';
+        $('abmeldenBtn').style.display = '';
+        if (erg.json && erg.json.version) {
+          $('versionsBadge').textContent = 'Server v' + erg.json.version;
+          $('versionsBadge').classList.remove('fehlt');
+        } else {
+          $('versionsBadge').textContent = 'Alter Server – Version unbekannt!';
+          $('versionsBadge').classList.add('fehlt');
+        }
+        ladeBuchungen();
+        ladeEinstellungen();
+      } else {
+        meldung($('loginMeldung'), (erg.json && erg.json.error) || 'Anmeldung fehlgeschlagen.', false);
+      }
+    }).catch(function () { meldung($('loginMeldung'), 'Server nicht erreichbar.', false); });
+  }
+  $('loginBtn').addEventListener('click', login);
+  $('passwortFeld').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+  $('abmeldenBtn').addEventListener('click', function () {
+    apiCall('/logout', 'POST', {}).then(function () { location.reload(); });
+  });
+
+  /* ---------- Daten ---------- */
+  function ladeBuchungen(cb) {
+    apiCall('/api/admin/bookings').then(function (erg) {
+      if (erg.status === 401) { location.reload(); return; }
+      if (erg.status !== 200) { meldung($('adminMeldung'), (erg.json && erg.json.error) || 'Ladefehler.', false); if (cb) cb(); return; }
+      buchungen = erg.json;
+      var offen = buchungen.filter(function (b) { return b.status === 'angefragt'; }).length;
+      $('anzAngefragt').textContent = offen;
+      $('letzteAktualisierung').textContent = 'Stand: ' + new Date().toLocaleTimeString('de-DE');
+      renderListe();
+      if (cb) cb();
+    });
+  }
+
+  /* ---------- Buchung bearbeiten (vor der Freigabe) ---------- */
+  $('editAbbrechen').addEventListener('click', function () { $('editModal').classList.remove('offen'); });
+  $('editModal').addEventListener('click', function (e) {
+    if (e.target === this) $('editModal').classList.remove('offen');
+  });
+  $('editForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!editId) return;
+    var raeume = Array.prototype.slice.call(document.querySelectorAll('#editRaeume input:checked'))
+      .map(function (i) { return i.value; });
+    var gebuehrFeld = $('eGebuehr').value;
+    var daten = {
+      gebaeude: $('eGebaeude').value,
+      raeume: raeume, datum: $('eDatum').value, beginn: $('eBeginn').value, ende: $('eEnde').value,
+      name: $('eName').value, organisation: $('eOrg').value, email: $('eMail').value, telefon: $('eTel').value,
+      personen: $('ePers').value === '' ? null : $('ePers').value, zweck: $('eZweck').value,
+      kategorie: $('eKategorie').value, gebuehrHinweis: $('eHinweis').value,
+      gebuehr: gebuehrFeld === '' ? null : Number(gebuehrFeld), force: false
+    };
+    if (!raeume.length) return meldung($('editMeldung'), 'Bitte mindestens einen Raum wählen.', false);
+    if (!daten.datum || !daten.beginn || !daten.ende || !daten.name) return meldung($('editMeldung'), 'Bitte alle Pflichtfelder ausfüllen.', false);
+    if (daten.ende <= daten.beginn) return meldung($('editMeldung'), 'Ende muss nach Beginn liegen.', false);
+    if (daten.gebuehr !== null && (isNaN(daten.gebuehr) || daten.gebuehr < 0)) return meldung($('editMeldung'), 'Ungültiger Gebührenbetrag.', false);
+    function senden(d) {
+      apiCall('/api/admin/bookings/' + editId, 'PATCH', d).then(function (erg) {
+        if (erg.status === 409) {
+          if (confirm(erg.json.error + '\n\nTrotzdem speichern?')) { d.force = true; senden(d); }
+          return;
+        }
+        if (erg.status !== 200) { meldung($('editMeldung'), (erg.json && erg.json.error) || 'Fehler beim Speichern.', false); return; }
+        $('editModal').classList.remove('offen');
+        meldung($('adminMeldung'), 'Änderungen gespeichert. Buchung wartet weiterhin auf Freigabe.', true);
+        ladeBuchungen();
+      });
+    }
+    senden(daten);
+  });
+
+  /* ---------- Einstellungen ---------- */
+  function ladeEinstellungen() {
+    apiCall('/api/admin/einstellungen').then(function (erg) {
+      if (erg.status !== 200) return;
+      verwalterEmail = erg.json.verwalterEmail || verwalterEmail;
+      $('eVerwalterin').value = erg.json.verwalterEmail || '';
+      $('eKosten').value = (erg.json.kosten || []).map(function (z) {
+        var betrag = (z.betrag === null || z.betrag === undefined) ? '' : z.betrag;
+        return [z.gebaeude || 'kulturhalle', z.raum, z.kategorie, z.preis, betrag].join(' | ');
+      }).join('\n');
+    });
+  }
+  $('speichernBtn').addEventListener('click', function () {
+    var zeilen = $('eKosten').value.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l; })
+      .map(function (l) {
+        var t = l.split('|').map(function (x) { return x.trim(); });
+        return { gebaeude: t[0] || 'kulturhalle', raum: t[1] || '', kategorie: t[2] || '', preis: t[3] || '', betrag: (t[4] === '' || t[4] === undefined) ? null : t[4] };
+      });
+    var daten = { verwalterEmail: $('eVerwalterin').value.trim(), kosten: zeilen };
+    apiCall('/api/admin/einstellungen', 'PUT', daten).then(function (erg) {
+      if (erg.status !== 200) { meldung($('einstellungenMeldung'), (erg.json && erg.json.error) || 'Fehler beim Speichern.', false); return; }
+      verwalterEmail = daten.verwalterEmail;
+      meldung($('einstellungenMeldung'), 'Einstellungen gespeichert (' + zeilen.length + ' Kostenzeilen).', true);
+    });
+  });
+
+  function statusAendern(id, status, force, notiz, cb) {
+    apiCall('/api/admin/bookings/' + id + '/status', 'POST', { status: status, force: !!force, notiz: notiz || undefined }).then(function (erg) {
+      if (erg.status === 409) {
+        if (confirm(erg.json.error + '\n\nTrotzdem fortfahren?')) statusAendern(id, status, true, notiz, cb);
+        else if (cb) cb(false);
+        return;
+      }
+      if (erg.status !== 200) {
+        meldung($('adminMeldung'), (erg.json && erg.json.error) || 'Fehler.', false);
+        if (cb) cb(false);
+        return;
+      }
+      meldung($('adminMeldung'), 'Status geändert: ' + erg.json.status, true);
+      var fertig = cb;
+      ladeBuchungen(function () { if (fertig) fertig(true); });
+    });
+  }
+  function loeschen(id) {
+    if (!confirm('Diese Buchung endgültig löschen?')) return;
+    apiCall('/api/admin/bookings/' + id, 'DELETE').then(function (erg) {
+      if (erg.status !== 200) { meldung($('adminMeldung'), (erg.json && erg.json.error) || 'Fehler.', false); return; }
+      meldung($('adminMeldung'), 'Buchung gelöscht.', true);
+      ladeBuchungen();
+    });
+  }
+
+  /* ---------- Listen ---------- */
+  function karteHtml(b) {
+    var kontaktdaten = [b.name, b.organisation, b.email, b.telefon].filter(Boolean).map(esc).join(' · ');
+    var html = '<div class="karte' + (b.status === 'angefragt' ? ' prio' : '') + '">';
+    html += '<div class="karte-top"><h3>' + esc(b.titel || b.name || 'Buchung') + '</h3>' +
+      '<span class="badge ' + b.status + '">' + statusText(b.status) + '</span></div>';
+    html += '<div class="meta">' + gebName(b.gebaeude) + ' · ' + fmtDatum(b.datum) + ' · ' + b.beginn + ' – ' + b.ende + ' Uhr · ' + raeumeText(b.raeume, b.gebaeude);
+    if (b.personen) html += ' · ca. ' + esc(b.personen) + ' Personen';
+    html += '</div>';
+    if (kontaktdaten) html += '<div class="meta">Kontakt: ' + kontaktdaten + '</div>';
+    if (b.zweck) html += '<div style="margin-top:6px;font-size:.92rem">' + esc(b.zweck) + '</div>';
+    if (b.gebuehr !== null && b.gebuehr !== undefined) {
+      html += '<div style="margin-top:6px;font-size:.92rem;font-weight:600">Gebühr: ' + esc(b.gebuehr) + ' €' + (b.kategorie ? ' · Kategorie: ' + esc(b.kategorie) : '') + (b.gebuehrHinweis ? ' · ' + esc(b.gebuehrHinweis) : '') + '</div>';
+    } else if (b.kategorie) {
+      html += '<div style="margin-top:6px;font-size:.9rem;color:var(--grau)">Gebühr: noch kein Betrag hinterlegt (im Bearbeiten-Dialog erfassen)</div>';
+    }
+    if (b.notiz) html += '<div style="margin-top:6px;font-size:.9rem;color:#7c2d12">Notiz: ' + esc(b.notiz) + '</div>';
+    html += '<div class="karten-aktionen">';
+    if (b.status === 'angefragt') {
+      html += '<button class="btn-gruen" data-act="freigeben" data-id="' + b.id + '">✓ Freigeben</button>';
+      html += '<button class="btn-rot" data-act="ablehnen" data-id="' + b.id + '">✕ Ablehnen</button>';
+      html += '<button class="btn-blau" data-act="bearbeiten" data-id="' + b.id + '">✏ Bearbeiten</button>';
+      html += '<button class="btn-blau" data-act="mailVerwalterin" data-id="' + b.id + '">✉ Mail an Verwalterin</button>';
+    }
+    if (b.status === 'bestaetigt') {
+      html += '<button class="btn-grau" data-act="absagen" data-id="' + b.id + '">Absagen</button>';
+      html += '<button class="btn-blau" data-act="bestaetigung" data-id="' + b.id + '">✉ Buchungsbestätigung</button>';
+      if (istVergangen(b)) {
+        if (b.rechnungNummer) {
+          html += '<button class="btn-gruen" data-act="rechnung" data-id="' + b.id + '">🧾 Rechnung ' + esc(b.rechnungNummer) + ' anzeigen</button>';
+        } else {
+          html += '<button class="btn-gruen" data-act="rechnung" data-id="' + b.id + '">🧾 Rechnung erstellen</button>';
+        }
+      }
+    }
+    if (b.status !== 'abgeschlossen') {
+      html += '<button class="btn-blau" data-act="notiz" data-id="' + b.id + '">Notiz</button>';
+    }
+    html += '<button class="btn-rot" data-act="loeschen" data-id="' + b.id + '">Löschen</button>';
+    html += '</div></div>';
+    return html;
+  }
+  function renderListe() {
+    $('neuFormular').style.display = tab === 'neu' ? 'block' : 'none';
+    $('einstellungenView').style.display = tab === 'einstellungen' ? 'block' : 'none';
+    if (tab === 'neu' || tab === 'einstellungen') { $('liste').innerHTML = ''; return; }
+    var filterFn = {
+      angefragt: function (b) { return b.status === 'angefragt'; },
+      bestaetigt: function (b) { return b.status === 'bestaetigt'; },
+      sperrung: function (b) { return b.status === 'sperrung'; },
+      abgeschlossen: function (b) { return b.status === 'abgelehnt' || b.status === 'abgesagt'; }
+    }[tab];
+    var liste = buchungen.filter(filterFn)
+      .sort(function (a, b) { return (a.datum + a.beginn).localeCompare(b.datum + b.beginn); });
+    $('liste').innerHTML = liste.length
+      ? liste.map(karteHtml).join('')
+      : '<div class="leer">Keine Einträge in dieser Ansicht.</div>';
+  }
+  document.querySelectorAll('.tabs button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.remove('aktiv'); });
+      btn.classList.add('aktiv');
+      tab = btn.dataset.tab;
+      renderListe();
+    });
+  });
+  document.querySelector('.tabs button').classList.add('aktiv');
+
+  $('liste').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = btn.dataset.id, act = btn.dataset.act;
+    var b = buchungen.filter(function (x) { return x.id === id; })[0];
+    if (act === 'freigeben') {
+      statusAendern(id, 'bestaetigt', false, null, function (ok) {
+        if (!ok || !b) return;
+        var neu = buchungen.filter(function (x) { return x.id === id; })[0] || b;
+        zeigeModal('Buchungsbestätigung (Freigabe erteilt)',
+          mailTextBestaetigung(neu),
+          mailtoLink(neu.email || '', 'Buchungsbestätigung ' + gebName(neu.gebaeude) + ' Spraitbach – ' + fmtDatum(neu.datum), mailTextBestaetigung(neu)),
+          '✉ Bestätigung an Antragsteller');
+      });
+    }
+    else if (act === 'mailVerwalterin') {
+      if (!b) return;
+      zeigeModal('Benachrichtigung an die Hallenverwalterin',
+        mailTextVerwalterin(b),
+        mailtoLink(verwalterEmail, 'Neue Buchungsanfrage ' + gebName(b.gebaeude) + ' – ' + fmtDatum(b.datum), mailTextVerwalterin(b)),
+        '✉ An ' + verwalterEmail);
+    }
+    else if (act === 'bestaetigung') {
+      if (!b) return;
+      zeigeModal('Buchungsbestätigung',
+        mailTextBestaetigung(b),
+        mailtoLink(b.email || '', 'Buchungsbestätigung ' + gebName(b.gebaeude) + ' Spraitbach – ' + fmtDatum(b.datum), mailTextBestaetigung(b)),
+        '✉ Bestätigung an Antragsteller');
+    }
+    else if (act === 'rechnung') {
+      if (!b) return;
+      var rg = mailTextRechnung(b);
+      /* Nummer einmalig an der Buchung speichern (dauerhaft im Server) */
+      if (!b.rechnungNummer) {
+        apiCall('/api/admin/bookings/' + b.id, 'PATCH', {
+          rechnungNummer: rg.nummer,
+          rechnungErstelltAm: new Date().toLocaleDateString('de-DE')
+        }).then(function (erg) {
+          if (erg.status === 200) {
+            b.rechnungNummer = rg.nummer;
+            b.rechnungErstelltAm = new Date().toLocaleDateString('de-DE');
+            meldung($('adminMeldung'), 'Rechnung ' + rg.nummer + ' erstellt und an der Buchung hinterlegt.', true);
+            ladeBuchungen();
+          }
+        });
+      }
+      if (b.email) {
+        zeigeModal('Rechnung ' + rg.nummer, rg.text,
+          mailtoLink(b.email, 'Rechnung ' + rg.nummer + ' – ' + gebName(b.gebaeude) + ' Spraitbach', rg.text),
+          '✉ Rechnung an ' + b.email);
+      } else {
+        zeigeModal('Rechnung ' + rg.nummer + ' (keine E-Mail hinterlegt)', rg.text, '#', '');
+        $('modalMail').style.display = 'none';
+      }
+    }
+    else if (act === 'bearbeiten') {
+      if (!b) return;
+      $('eGebaeude').value = b.gebaeude || 'kulturhalle';
+      baueRaumBoxen('eGebaeude', 'editRaeume', b.raeume);
+      $('eDatum').value = b.datum; $('eBeginn').value = b.beginn; $('eEnde').value = b.ende;
+      $('eName').value = b.name || ''; $('eOrg').value = b.organisation || ''; $('eMail').value = b.email || '';
+      $('eTel').value = b.telefon || ''; $('ePers').value = b.personen || ''; $('eZweck').value = b.zweck || '';
+      $('eGebuehr').value = (b.gebuehr === null || b.gebuehr === undefined) ? '' : b.gebuehr;
+      $('eKategorie').value = b.kategorie || ''; $('eHinweis').value = b.gebuehrHinweis || '';
+      editId = b.id;
+      $('editModal').classList.add('offen');
+    }
+    else if (act === 'ablehnen') {
+      var grund = prompt('Grund / interne Notiz zur Ablehnung (optional):') || '';
+      statusAendern(id, 'abgelehnt', false, grund);
+    }
+    else if (act === 'absagen') {
+      if (confirm('Buchung als abgesagt markieren?')) statusAendern(id, 'abgesagt', false);
+    }
+    else if (act === 'notiz') {
+      var b = buchungen.filter(function (x) { return x.id === id; })[0];
+      var n = prompt('Interne Notiz:', b && b.notiz ? b.notiz : '');
+      if (n !== null) statusAendern(id, b.status, true, n);
+    }
+    else if (act === 'loeschen') loeschen(id);
+  });
+
+  $('aktualisierenBtn').addEventListener('click', ladeBuchungen);
+
+  /* ---------- Direktbuchung / Sperrung ---------- */
+  function speichern(typ) {
+    var raeume = Array.prototype.slice.call(document.querySelectorAll('#neuRaeume input:checked')).map(function (i) { return i.value; });
+    var daten = {
+      gebaeude: $('nGebaeude').value,
+      raeume: raeume, datum: $('nDatum').value, beginn: $('nBeginn').value, ende: $('nEnde').value,
+      name: $('nName').value, titel: $('nTitel').value, notiz: $('nNotiz').value, typ: typ, force: false
+    };
+    if (!raeume.length) return meldung($('neuMeldung'), 'Bitte mindestens einen Raum wählen.', false);
+    if (!daten.datum || !daten.beginn || !daten.ende || !daten.name) return meldung($('neuMeldung'), 'Bitte alle Pflichtfelder ausfüllen.', false);
+    if (daten.ende <= daten.beginn) return meldung($('neuMeldung'), 'Ende muss nach Beginn liegen.', false);
+    apiCall('/api/admin/bookings', 'POST', daten).then(function (erg) {
+      if (erg.status === 409) {
+        if (confirm(erg.json.error + '\n\nTrotzdem speichern?')) {
+          daten.force = true;
+          apiCall('/api/admin/bookings', 'POST', daten).then(function (erg2) {
+            if (erg2.status !== 201) return meldung($('neuMeldung'), (erg2.json && erg2.json.error) || 'Fehler.', false);
+            meldung($('neuMeldung'), 'Gespeichert (trotz Konflikt).', true);
+            $('formNeu').reset(); ladeBuchungen();
+          });
+        }
+        return;
+      }
+      if (erg.status !== 201) return meldung($('neuMeldung'), (erg.json && erg.json.error) || 'Fehler.', false);
+      meldung($('neuMeldung'), typ === 'sperrung' ? 'Sperrung gespeichert.' : 'Buchung bestätigt und gespeichert.', true);
+      $('formNeu').reset();
+      ladeBuchungen();
+    });
+  }
+  $('formNeu').addEventListener('submit', function (e) { e.preventDefault(); speichern('bestaetigt'); });
+  $('sperrungBtn').addEventListener('click', function () { speichern('sperrung'); });
+
+  /* ---------- Start: Sitzung prüfen; ohne Server → Demomodus ---------- */
+  apiCall('/api/state').then(function (erg) {
+    if (erg.status !== 200) { $('versionsBadge').textContent = 'Server nicht erreichbar'; return; }
+    if (erg.json && erg.json.version) $('versionsBadge').textContent = 'Server v' + erg.json.version;
+  }).catch(function () { aktiviereDemoModus(); });
+  if (!demoModus) {
+    apiCall('/api/admin/bookings').then(function (erg) {
+      if (erg.status === 200) {
+        authOk = true;
+        $('loginView').style.display = 'none';
+        $('adminView').style.display = 'block';
+        $('abmeldenBtn').style.display = '';
+        buchungen = erg.json;
+        $('anzAngefragt').textContent = buchungen.filter(function (b) { return b.status === 'angefragt'; }).length;
+        renderListe();
+        ladeEinstellungen();
+        setInterval(ladeBuchungen, 30000); /* Auto-Aktualisierung alle 30 s */
+      } else {
+        $('passwortFeld').focus();
+      }
+    }).catch(function () { aktiviereDemoModus(); });
+  }
+})();
+</script>
+</body>
+</html>

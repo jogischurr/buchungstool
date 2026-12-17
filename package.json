@@ -1,0 +1,12 @@
+{
+  "name": "buchungsportal-spraitbach",
+  "version": "1.4.0",
+  "description": "Buchungsportal Liegenschaften Gemeinde Spraitbach",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

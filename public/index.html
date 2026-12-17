@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kulturhalle Spraitbach – Buchungsportal</title>
+<style>
+  :root {
+    --gruen: #1a6b3c; --gruen-dunkel: #0f4a28; --grau: #64748b;
+    --rand: #e2e8f0; --bg: #f8fafc; --rot: #b91c1c; --gelb: #b45309;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #1e293b; background: var(--bg);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header { background: var(--gruen); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 1.4rem; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: .95rem; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 60px; }
+  h2 { font-size: 1.15rem; margin: 28px 0 12px; border-bottom: 2px solid var(--gruen); padding-bottom: 6px; }
+  .info { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 14px; font-size: .92rem; margin: 16px 0; }
+  .info.demo { background: #fef9c3; border-color: #fde047; }
+  .raeume { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  label.raum { display: block; background: #fff; border: 2px solid var(--rand); border-radius: 10px; padding: 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  label.raum:hover { border-color: var(--gruen); }
+  label.raum.gewaehlt { border-color: var(--gruen); box-shadow: 0 0 0 3px #1a6b3c22; background: #f0fdf4; }
+  label.raum b { font-size: 1rem; }
+  label.raum small { display: block; color: var(--grau); margin-top: 4px; line-height: 1.35; }
+  form fieldset { border: 1px solid var(--rand); border-radius: 10px; margin-bottom: 16px; background: #fff; }
+  form legend { font-weight: 600; padding: 0 8px; }
+  .zeile { display: flex; flex-wrap: wrap; gap: 14px; padding: 8px 14px 14px; }
+  .feld { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; }
+  .feld.ganz { flex-basis: 100%; }
+  .feld label { font-size: .85rem; font-weight: 600; }
+  .feld .pflicht::after { content: " *"; color: var(--rot); }
+  input, textarea, select { font: inherit; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; }
+  input:focus, textarea:focus { outline: 2px solid var(--gruen); outline-offset: 0; border-color: var(--gruen); }
+  button { font: inherit; background: var(--gruen); color: #fff; border: 0; border-radius: 8px; padding: 11px 22px; cursor: pointer; font-weight: 600; }
+  button:hover { background: var(--gruen-dunkel); }
+  button:disabled { background: #94a3b8; cursor: not-allowed; }
+  .ergebnis { border-radius: 10px; padding: 14px 16px; margin: 14px 0; font-size: .95rem; display: none; }
+  .ergebnis.ok { display: block; background: #f0fdf4; border: 1px solid #86efac; }
+  .ergebnis.fehler { display: block; background: #fef2f2; border: 1px solid #fca5a5; color: var(--rot); }
+  .konflikt-test { margin: 6px 0 18px; min-height: 22px; font-size: .9rem; }
+  .konflikt-test.freigabe { color: var(--gruen); }
+  .konflikt-test.konflikt { color: var(--rot); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; font-size: .92rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rand); }
+  th { background: #f1f5f9; white-space: nowrap; }
+  .chip { display: inline-block; background: #e2e8f0; border-radius: 20px; padding: 1px 9px; margin: 1px 3px 1px 0; font-size: .82rem; white-space: nowrap; }
+  .chip.belegt { background: #fecaca; color: var(--rot); }
+  .chip.sperrung { background: #fde68a; color: var(--gelb); }
+  .chip.reserviert { background: #fef3c7; color: var(--gelb); }
+  .tag.reserviert { border-color: #fcd34d; background: #fffbeb; }
+  .steuerung { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  .steuerung button.klein { padding: 6px 14px; font-size: .9rem; background: #475569; }
+  .leer { color: var(--grau); font-style: italic; padding: 10px; }
+  .kalender { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0 18px; }
+  .kalender .kopf { text-align: center; font-size: .78rem; font-weight: 700; color: var(--grau); padding: 4px 0; }
+  .tag { background: #fff; border: 1px solid var(--rand); border-radius: 8px; min-height: 54px; padding: 4px 6px; font-size: .78rem; }
+  .tag .nr { font-weight: 700; }
+  .tag.leer { background: transparent; border-style: dashed; opacity: .4; min-height: 0; }
+  .tag.frei { border-color: #86efac; background: #f0fdf4; }
+  .tag.belegt { border-color: #fca5a5; background: #fff5f5; }
+  .tag .mini { display: block; font-size: .68rem; margin-top: 1px; line-height: 1.3; color: #334155; }
+  select { font: inherit; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; }
+  footer { text-align: center; color: var(--grau); font-size: .8rem; padding: 20px; }
+  @media (max-width: 600px) { header { padding: 14px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gemeinde Spraitbach – Buchungsportal</h1>
+  <p>Kulturhalle · Sporthalle · Seniorenzentrum · Rathaus</p>
+</header>
+<main>
+  <div class="info demo" id="demoBanner" style="display:none">
+    <b>Demomodus:</b> Keine Verbindung zum Server – angezeigte Belegungen sind Beispieldaten, Anfragen werden nicht gespeichert.
+  </div>
+  <div class="info">
+    <b>Ablauf:</b> Sie stellen eine <b>Anfrage</b> für den gewünschten Termin und Raum (Räume sind beliebig kombinierbar, z.&nbsp;B. nur das Foyer oder die ganze Halle inkl. Küche).
+    Die Gemeinde prüft die Anfrage und bestätigt sie. Erst eine <b>bestätigte Buchung</b> ist verbindlich.
+    Fragen: 07171 / … oder <a href="mailto:rathaus@spraitbach.de">rathaus@spraitbach.de</a>.
+  </div>
+
+  <h2>1. Belegung prüfen</h2>
+  <div class="steuerung">
+    <label for="monat">Monat:</label>
+    <input type="month" id="monat">
+    <button class="klein" type="button" id="heuteBtn">Heute</button>
+    <label for="gebaeudeFilter">Gebäude:</label>
+    <select id="gebaeudeFilter"><option value="">Alle Gebäude</option></select>
+    <label for="raumFilter">Raum:</label>
+    <select id="raumFilter"><option value="">Alle Räume</option></select>
+    <span style="font-size:.8rem;color:var(--grau)">Grün = frei · Gelb = reserviert · Rot = belegt/Sperrung</span>
+  </div>
+  <div class="kalender" id="kalender" aria-label="Verfügbarkeitskalender"></div>
+  <table id="belegungTab">
+    <thead><tr><th>Datum</th><th>Zeit</th><th>Liegenschaft</th><th>Belegt</th><th>Art</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="leer" id="belegungLeer">Keine bestätigten Buchungen in diesem Monat.</div>
+
+  <h2>2. Kosten</h2>
+  <table id="kostenTab">
+    <thead><tr><th>Raum</th><th>Kategorie</th><th>Preis</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="leer" id="kostenLeer" style="display:none">Die Kostenübersicht wird in Kürze ergänzt. Fragen: rathaus@spraitbach.de</div>
+
+  <h2>3. Buchung anfragen</h2>
+  <form id="formular" novalidate>
+    <fieldset>
+      <legend>Gebäude &amp; Räume</legend>
+      <div class="zeile">
+        <div class="feld"><label class="pflicht" for="gebaeudeAuswahl">Gebäude</label>
+          <select id="gebaeudeAuswahl"></select></div>
+      </div>
+      <div class="zeile raeume" id="raumAuswahl" style="margin-top:4px"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Termin</legend>
+      <div class="zeile">
+        <div class="feld"><label class="pflicht" for="fDatum">Datum</label><input type="date" id="fDatum" required></div>
+        <div class="feld"><label class="pflicht" for="fBeginn">Beginn</label><input type="time" id="fBeginn" required></div>
+        <div class="feld"><label class="pflicht" for="fEnde">Ende</label><input type="time" id="fEnde" required></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Kontakt &amp; Anlass</legend>
+      <div class="zeile">
+        <div class="feld"><label class="pflicht" for="fName">Ansprechpartner</label><input type="text" id="fName" maxlength="120" required></div>
+        <div class="feld"><label for="fKategorie">Kategorie (Gebührenstaffel)</label><select id="fKategorie"><option value="">–</option></select></div>
+        <div class="feld"><label for="fOrg">Organisation / Verein (optional)</label><input type="text" id="fOrg" maxlength="120"></div>
+        <div class="feld"><label class="pflicht" for="fMail">E-Mail</label><input type="email" id="fMail" maxlength="160" required></div>
+        <div class="feld"><label for="fTel">Telefon (optional)</label><input type="tel" id="fTel" maxlength="60"></div>
+        <div class="feld"><label for="fPers">Erwartete Personen (optional)</label><input type="number" id="fPers" min="1" max="100000"></div>
+        <div class="feld ganz"><label class="pflicht" for="fZweck">Anlass / Beschreibung</label><textarea id="fZweck" rows="4" maxlength="1000" required></textarea></div>
+      </div>
+    </fieldset>
+    <div class="konflikt-test" id="konfliktTest"></div>
+    <div class="konflikt-test" id="gebuehrAnzeige" style="font-weight:600;border-top:1px solid var(--rand);padding-top:10px"></div>
+    <div class="ergebnis" id="ergebnisBox"></div>
+    <button type="submit" id="sendenBtn">Buchung anfragen</button>
+  </form>
+</main>
+<footer>Buchungsportal der Gemeinde Spraitbach – Verwaltung: <a href="/admin">Buchungsverwaltung</a></footer>
+
+<script>
+(function () {
+  'use strict';
+  var GEBAEUDE = {
+    kulturhalle: { name: 'Kulturhalle', raeume: [
+      { key: 'foyer',        name: 'Foyer',        text: 'Empfangsbereich mit Garderobe, gut für kleine Anlässe und Empfänge' },
+      { key: 'grosse_halle', name: 'Große Halle',  text: 'Hauptsaal der Kulturhalle, maximaler Fassungsraum' },
+      { key: 'kleine_halle', name: 'Kleine Halle', text: 'Nebenraum, gut für Sitzungen, Kurse und Feiern' },
+      { key: 'kueche',       name: 'Küche',        text: 'Schulküche mit Ausgabe' }
+    ] },
+    sporthalle: { name: 'Sporthalle', raeume: [
+      { key: 'halle',  name: 'Halle',  text: 'Sporthalle inkl. Nebenanlagen' },
+      { key: 'foyer',  name: 'Foyer',  text: 'Foyer der Sporthalle' },
+      { key: 'kueche', name: 'Küche',  text: 'Küche der Sporthalle' }
+    ] },
+    seniorenzentrum: { name: 'Seniorenzentrum', raeume: [
+      { key: 'begegnungsraum', name: 'Begegnungsraum', text: 'Begegnungsraum des Seniorenzentrums' }
+    ] },
+    rathaus: { name: 'Rathaus', raeume: [
+      { key: 'buergersaal', name: 'Bürgersaal', text: 'Bürgersaal im Rathaus' },
+      { key: 'kueche',      name: 'Küche',      text: 'Küche im Rathaus' },
+      { key: 'ofen',        name: 'Ofen',       text: 'Ofen' }
+    ] }
+  };
+  var gebaeude = 'kulturhalle';
+  var demoModus = false;
+  var belegungen = [];
+  var kostenZeilen = [];
+  var alleKostenZeilen = [];
+
+  /* ---------- Hilfsfunktionen ---------- */
+  function $(id) { return document.getElementById(id); }
+  function apiCall(fn) {
+    if (demoModus) return Promise.resolve(fn(null));
+    return fetch(fn.url, { method: fn.method || 'GET', headers: { 'Content-Type': 'application/json' }, body: fn.body || undefined })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, json: j }; }); })
+      .catch(function () { aktiviereDemoModus(); return fn(null); });
+  }
+  function aktiviereDemoModus() {
+    if (demoModus) return;
+    demoModus = true;
+    $('demoBanner').style.display = 'block';
+    var heute = new Date();
+    var isoHeute = new Date(Date.UTC(heute.getFullYear(), heute.getMonth(), heute.getDate())).toISOString().slice(0, 10);
+    belegungen = [
+      { datum: isoHeute, beginn: '18:00', ende: '23:00', gebaeude: 'kulturhalle', raeume: ['grosse_halle', 'kueche'], status: 'bestaetigt' },
+      { datum: isoHeute, beginn: '14:00', ende: '17:00', gebaeude: 'kulturhalle', raeume: ['foyer'], status: 'sperrung' },
+      { datum: isoHeute, beginn: '09:00', ende: '12:00', gebaeude: 'kulturhalle', raeume: ['kleine_halle'], status: 'reserviert' },
+      { datum: isoHeute, beginn: '15:00', ende: '18:00', gebaeude: 'sporthalle', raeume: ['halle'], status: 'bestaetigt' },
+      { datum: isoHeute, beginn: '19:00', ende: '21:00', gebaeude: 'rathaus', raeume: ['buergersaal'], status: 'bestaetigt' }
+    ];
+    renderBelegung();
+    renderKosten([
+      { gebaeude: 'kulturhalle', raum: 'Foyer', kategorie: 'Privatpersonen', preis: '30 € / Tag', betrag: 30 },
+      { gebaeude: 'kulturhalle', raum: 'Foyer', kategorie: 'Vereine', preis: '15 € / Tag', betrag: 15 },
+      { gebaeude: 'kulturhalle', raum: 'Große Halle', kategorie: 'Privatpersonen', preis: '120 € / Tag', betrag: 120 },
+      { gebaeude: 'kulturhalle', raum: 'Große Halle', kategorie: 'Vereine', preis: '60 € / Tag', betrag: 60 },
+      { gebaeude: 'kulturhalle', raum: 'Kleine Halle', kategorie: 'Vereine', preis: '40 € / Tag', betrag: 40 },
+      { gebaeude: 'kulturhalle', raum: 'Küche', kategorie: 'alle', preis: '25 € / Tag', betrag: 25 },
+      { gebaeude: 'sporthalle', raum: 'Halle', kategorie: 'Vereine', preis: '20 € / Std.', betrag: 20 },
+      { gebaeude: 'rathaus', raum: 'Bürgersaal', kategorie: 'Vereine', preis: '50 € / Tag', betrag: 50 }
+    ]);
+  }
+  function monatsStart() { var m = $('monat').value; if (!m) return new Date(); return new Date(m + '-01T00:00:00Z'); }
+  function monatsEnde() {
+    var d = monatsStart(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
+  }
+  function iso(x) { return x.toISOString().slice(0, 10); }
+  function raeumeText(keys, geb) {
+    var g = GEBAEUDE[geb || gebaeude];
+    return keys.map(function (k) {
+      var r = (g ? g.raeume : []).filter(function (x) { return x.key === k; })[0];
+      return r ? r.name : k;
+    }).join(', ');
+  }
+
+  /* ---------- Raumauswahl ---------- */
+  function renderRaeume() {
+    $('gebaeudeAuswahl').innerHTML = Object.keys(GEBAEUDE).map(function (gk) {
+      return '<option value="' + gk + '">' + GEBAEUDE[gk].name + '</option>';
+    }).join('');
+    $('gebaeudeAuswahl').value = gebaeude;
+    renderRaumKacheln();
+  }
+  function renderRaumKacheln() {
+    $('raumAuswahl').innerHTML = GEBAEUDE[gebaeude].raeume.map(function (r) {
+      return '<label class="raum" id="lbl_' + r.key + '">' +
+        '<input type="checkbox" value="' + r.key + '"><b>' + r.name + '</b>' +
+        '<small>' + r.text + '</small></label>';
+    }).join('');
+  }
+  $('gebaeudeAuswahl').addEventListener('change', function () {
+    gebaeude = this.value;
+    renderRaumKacheln();
+    renderKosten();
+    ladeBelegung();
+    livePruefung();
+  });
+  $('raumAuswahl').addEventListener('change', function (e) {
+    if (e.target.matches('input')) {
+      e.target.closest('label').classList.toggle('gewaehlt', e.target.checked);
+      livePruefung();
+    }
+  });
+
+  /* ---------- Belegungstabelle ---------- */
+  function ladeBelegung() {
+    var from = iso(monatsStart()), to = iso(monatsEnde());
+    apiCall({ url: '/api/belegung?from=' + from + '&to=' + to }).then(function (erg) {
+      if (!erg) return;
+      if (erg.status !== 200) return;
+      belegungen = erg.json;
+      renderBelegung();
+    });
+  }
+  function kurzName(n) {
+    return { 'Foyer': 'Foy', 'Große Halle': 'GH', 'Kleine Halle': 'KH', 'Küche': 'Kü', 'Halle': 'Ha', 'Begegnungsraum': 'BR', 'Bürgersaal': 'BS', 'Ofen': 'Of' }[n] || n;
+  }
+  function raeumeKurz(keys, rf, geb) {
+    if (rf) return '';
+    var g = GEBAEUDE[geb || gebaeude] || { raeume: [] };
+    return keys.map(function (k) {
+      var r = g.raeume.filter(function (x) { return x.key === k; })[0];
+      return r ? kurzName(r.name) : k;
+    }).join('/');
+  }
+  function gebName(geb) { var g = GEBAEUDE[geb || gebaeude]; return g ? g.name : (geb || ''); }
+
+  /* ---------- Verfügbarkeitskalender ---------- */
+  function renderKalender() {
+    var rf = $('raumFilter').value;
+    var gf = $('gebaeudeFilter').value;
+    var start = monatsStart();
+    var jahr = start.getUTCFullYear(), monat = start.getUTCMonth();
+    var tageImMonat = new Date(Date.UTC(jahr, monat + 1, 0)).getUTCDate();
+    var startWochentag = (new Date(Date.UTC(jahr, monat, 1)).getUTCDay() + 6) % 7; /* Montag = 0 */
+    var html = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(function (d) {
+      return '<div class="kopf">' + d + '</div>';
+    }).join('');
+    for (var i = 0; i < startWochentag; i++) html += '<div class="tag leer"></div>';
+    for (var tag = 1; tag <= tageImMonat; tag++) {
+      var dIso = new Date(Date.UTC(jahr, monat, tag)).toISOString().slice(0, 10);
+      var heuteBuchungen = belegungen.filter(function (b) {
+        return b.datum === dIso && (!gf || (b.gebaeude || 'kulturhalle') === gf) && (!rf || b.raeume.indexOf(rf) >= 0);
+      });
+      var cls = heuteBuchungen.length
+        ? (heuteBuchungen.some(function (b) { return b.status !== 'reserviert'; }) ? 'belegt' : 'reserviert')
+        : 'frei';
+      var mini = heuteBuchungen.slice(0, 3).map(function (b) {
+        return '<span class="mini">' + b.beginn + '–' + b.ende + (b.status === 'sperrung' ? ' 🔒' : ' ' + raeumeKurz(b.raeume, rf, b.gebaeude)) + (gf ? '' : ' · ' + gebName(b.gebaeude)) + '</span>';
+      }).join('');
+      if (heuteBuchungen.length > 3) mini += '<span class="mini">+' + (heuteBuchungen.length - 3) + ' weitere</span>';
+      html += '<div class="tag ' + cls + '" title="' + dIso + '"><span class="nr">' + tag + '</span>' + mini + '</div>';
+    }
+    $('kalender').innerHTML = html;
+  }
+
+  function renderBelegung() {
+    var rf = $('raumFilter').value;
+    var gf = $('gebaeudeFilter').value;
+    renderKalender();
+    var tbody = $('belegungTab').querySelector('tbody');
+    var rows = belegungen.filter(function (b) {
+      return (!gf || (b.gebaeude || 'kulturhalle') === gf) && (!rf || b.raeume.indexOf(rf) >= 0);
+    })
+      .sort(function (a, b) { return (a.datum + a.beginn).localeCompare(b.datum + b.beginn); })
+      .map(function (b) {
+        var klasse = { sperrung: 'sperrung', reserviert: 'reserviert' }[b.status] || 'belegt';
+        var art = { sperrung: 'Sperrung', reserviert: 'Reserviert (Anfrage in Prüfung)' }[b.status] || 'Veranstaltung';
+        return '<tr><td>' + b.datum + '</td><td>' + b.beginn + ' – ' + b.ende + '</td><td>' + gebName(b.gebaeude) + '</td>' +
+          '<td><span class="chip ' + klasse + '">' + raeumeText(b.raeume, b.gebaeude) + '</span></td><td>' + art + '</td></tr>';
+      }).join('');
+    tbody.innerHTML = rows;
+    $('belegungLeer').style.display = rows ? 'none' : 'block';
+  }
+
+  /* ---------- Kostenübersicht ---------- */
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function renderKosten(zeilen) {
+    if (zeilen !== undefined) alleKostenZeilen = zeilen || [];
+    kostenZeilen = alleKostenZeilen.filter(function (z) { return !z.gebaeude || z.gebaeude === gebaeude || z.gebaeude === GEBAEUDE[gebaeude].name; });
+    var kategorien = [];
+    kostenZeilen.forEach(function (z) {
+      if (z.kategorie && kategorien.indexOf(z.kategorie) < 0) kategorien.push(z.kategorie);
+    });
+    var auswahl = $('fKategorie');
+    var aktuelle = auswahl.value;
+    auswahl.innerHTML = kategorien.length
+      ? kategorien.map(function (k) { return '<option value="' + escHtml(k) + '">' + escHtml(k) + '</option>'; }).join('')
+      : '<option value="">–</option>';
+    if (aktuelle && kategorien.indexOf(aktuelle) >= 0) auswahl.value = aktuelle;
+    var tbody = $('kostenTab').querySelector('tbody');
+    var rows = kostenZeilen.map(function (z) {
+      return '<tr><td>' + escHtml(z.raum) + '</td><td>' + escHtml(z.kategorie) + '</td><td>' + escHtml(z.preis) + '</td></tr>';
+    }).join('');
+    tbody.innerHTML = rows;
+    $('kostenTab').style.display = rows ? '' : 'none';
+    $('kostenLeer').style.display = rows ? 'none' : 'block';
+    livePruefung();
+  }
+
+  /* ---------- Voraussichtliche Gebühr ---------- */
+  function berechneGebuehr(raeume, kategorie, geb) {
+    var summe = 0, unklar = false;
+    var g = GEBAEUDE[geb || gebaeude];
+    raeume.forEach(function (r) {
+      var raumObj = (g ? g.raeume : []).filter(function (x) { return x.key === r; })[0];
+      var name = raumObj ? raumObj.name : r;
+      var treffer = kostenZeilen.filter(function (z) {
+        return z.raum === name && z.kategorie === kategorie && (!z.gebaeude || z.gebaeude === (geb || gebaeude) || z.gebaeude === GEBAEUDE[geb || gebaeude].name);
+      })[0];
+      if (treffer && typeof treffer.betrag === 'number') summe += treffer.betrag;
+      else unklar = true;
+    });
+    return unklar ? null : summe;
+  }
+  function ladeKosten() {
+    apiCall({ url: '/api/kosten' }).then(function (erg) {
+      if (!erg || erg.status !== 200) return;
+      renderKosten(erg.json);
+    });
+  }
+
+  /* ---------- Live-Konfliktprüfung ---------- */
+  function gewaehlteRaeume() {
+    return Array.prototype.slice.call(document.querySelectorAll('#raumAuswahl input:checked')).map(function (i) { return i.value; });
+  }
+  function zeitUeberschneidung(aB, aE, bB, bE) { return aB < bE && bB < aE; }
+  function livePruefung() {
+    var box = $('konfliktTest');
+    var gbox = $('gebuehrAnzeige');
+    var raeume = gewaehlteRaeume(), datum = $('fDatum').value, b = $('fBeginn').value, e = $('fEnde').value;
+    var kategorie = $('fKategorie').value;
+    box.className = 'konflikt-test';
+    if (!raeume.length) { box.textContent = ''; gbox.textContent = ''; return; }
+    /* Gesamtbetrag immer anzeigen, sobald Räume gewählt sind */
+    if (kostenZeilen.length) {
+      var summe = kategorie ? berechneGebuehr(raeume, kategorie) : null;
+      gbox.textContent = kategorie
+        ? (summe === null ? 'Voraussichtliche Gebühr: auf Anfrage (für diese Räume/Kategorie ist kein Preis hinterlegt)'
+                          : 'Voraussichtliche Gesamtbetrag: ' + summe.toLocaleString('de-DE') + ' €' + (raeume.length > 1 ? ' (' + raeumeText(raeume) + ')' : ''))
+        : 'Bitte eine Kategorie wählen, um den Gesamtbetrag zu sehen.';
+    } else gbox.textContent = '';
+    if (!datum || !b || !e) { box.textContent = ''; return; }
+    if (e <= b) { box.className += ' konflikt'; box.textContent = '⚠ Ende muss nach Beginn liegen.'; return; }
+    var konflikt = belegungen.some(function (x) {
+      return (x.gebaeude || 'kulturhalle') === gebaeude &&
+        x.datum === datum && zeitUeberschneidung(b, e, x.beginn, x.ende) && x.raeume.some(function (r) { return raeume.indexOf(r) >= 0; });
+    });
+    if (konflikt) { box.className += ' konflikt'; box.textContent = '⚠ Für diesen Zeitraum liegt bereits eine Buchung oder Reservierung vor. Bitte anderen Termin oder andere Räume wählen.'; }
+    else { box.className += ' freigabe'; box.textContent = '✓ Auswahl bisher frei – Anfrage kann abgesendet werden (endgültige Prüfung durch die Gemeinde).'; }
+  }
+
+  /* ---------- Absenden ---------- */
+  function zeigen(text, ok) {
+    var box = $('ergebnisBox');
+    box.className = 'ergebnis ' + (ok ? 'ok' : 'fehler');
+    box.textContent = text;
+  }
+  $('formular').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var daten = {
+      gebaeude: gebaeude,
+      raeume: gewaehlteRaeume(), datum: $('fDatum').value, beginn: $('fBeginn').value, ende: $('fEnde').value,
+      name: $('fName').value, organisation: $('fOrg').value, email: $('fMail').value,
+      telefon: $('fTel').value, personen: $('fPers').value, zweck: $('fZweck').value,
+      kategorie: $('fKategorie').value,
+      gebuehr: berechneGebuehr(gewaehlteRaeume(), $('fKategorie').value, gebaeude)
+    };
+    if (!daten.raeume.length) return zeigen('Bitte mindestens einen Raum wählen.', false);
+    if (!daten.datum || !daten.beginn || !daten.ende) return zeigen('Bitte Datum und Zeiten angeben.', false);
+    if (!daten.name || !daten.email || !daten.zweck) return zeigen('Bitte Ansprechpartner, E-Mail und Anlass angeben.', false);
+    if (daten.ende <= daten.beginn) return zeigen('Ende muss nach Beginn liegen.', false);
+    if (demoModus) return zeigen('(Demo) Anfrage wäre nun beim Server eingegangen. Status: angefragt – die Gemeinde meldet sich zur Bestätigung.', true);
+
+    $('sendenBtn').disabled = true;
+    apiCall({ url: '/api/anfrage', method: 'POST', body: JSON.stringify(daten) }).then(function (erg) {
+      $('sendenBtn').disabled = false;
+      if (!erg) return zeigen('Verbindungsfehler – bitte später erneut versuchen.', false);
+      if (erg.status === 201) {
+        zeigen('Vielen Dank! Ihre Anfrage ist eingegangen (Status: angefragt). Die Gemeinde bestätigt den Termin, sobald die Prüfung abgeschlossen ist. Ihre Anfrage-Nummer: ' + erg.json.id, true);
+        $('formular').reset();
+        document.querySelectorAll('#raumAuswahl label').forEach(function (l) { l.classList.remove('gewaehlt'); });
+        $('konfliktTest').textContent = '';
+        $('gebuehrAnzeige').textContent = '';
+        ladeBelegung();
+      } else {
+        zeigen(erg.json && erg.json.error ? erg.json.error : 'Fehler beim Absenden.', false);
+      }
+    });
+  });
+
+  /* ---------- Start ---------- */
+  var jetzt = new Date();
+  $('gebaeudeFilter').innerHTML = '<option value="">Alle Gebäude</option>' + Object.keys(GEBAEUDE).map(function (gk) {
+    return '<option value="' + gk + '">' + GEBAEUDE[gk].name + '</option>';
+  }).join('');
+  $('gebaeudeFilter').addEventListener('change', function () {
+    var gf = this.value;
+    $('raumFilter').innerHTML = '<option value="">Alle Räume</option>' + (!gf ? '' : GEBAEUDE[gf].raeume.map(function (r) {
+      return '<option value="' + r.key + '">' + r.name + '</option>';
+    }).join(''));
+    renderBelegung();
+  });
+  $('raumFilter').innerHTML = '<option value="">Alle Räume</option>' + GEBAEUDE[gebaeude].raeume.map(function (r) {
+    return '<option value="' + r.key + '">' + r.name + '</option>';
+  }).join('');
+  $('raumFilter').addEventListener('change', renderBelegung);
+  $('monat').value = iso(new Date(Date.UTC(jetzt.getFullYear(), jetzt.getMonth(), 1))).slice(0, 7);
+  $('heuteBtn').addEventListener('click', function () {
+    $('monat').value = iso(new Date(Date.UTC(jetzt.getFullYear(), jetzt.getMonth(), 1))).slice(0, 7); ladeBelegung();
+  });
+  $('monat').addEventListener('change', ladeBelegung);
+  ['fDatum', 'fBeginn', 'fEnde', 'fKategorie'].forEach(function (id) { $(id).addEventListener('change', livePruefung); });
+  renderRaeume();
+  apiCall({ url: '/api/state' }).then(function (erg) {
+    if (!erg || erg.status !== 200) aktiviereDemoModus();
+    ladeBelegung();
+    ladeKosten();
+  });
+})();
+</script>
+</body>
+</html>
